@@ -1,0 +1,6 @@
+{
+  "name": "FitStreak",
+  "description": "A simple browser-based fitness and activity tracker helping students record daily movement, track weekly active-minute goals, and stay consistent with smart alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
