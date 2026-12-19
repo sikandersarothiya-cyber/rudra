@@ -61,3 +61,25 @@ npm run build
 - Zero login, accounts, passwords, or backend servers.
 - Zero API keys or secrets required.
 - All records stay strictly in your browser's `localStorage`.
+
+This website was created using google Ai Studio by Rudra Rai
+Website Link :- https://fitstreakrudra.ai.studio
+
+App Screenshots:-
+
+![Project Screenshot](Screenshots/Screens1.png)
+
+![Project Screenshot](Screenshots/Screens2.png)
+
+![Project Screenshot](Screenshots/Screens3.png)
+
+![Project Screenshot](Screenshots/Screens4.png)
+
+![Project Screenshot](Screenshots/Screens5.png)
+
+![Project Screenshot](Screenshots/Screens6.png)
+
+![Project Screenshot](Screenshots/Screens7.png)
+
+![Project Screenshot](Screenshots/Screens8.png)
+
