@@ -78,6 +78,25 @@ export interface MilestoneInfo {
   completed: boolean;
 }
 
+export interface WeeklyComparison {
+  currentMinutes: number;
+  previousMinutes: number;
+  deltaMinutes: number;
+  deltaPercent: number | null;
+  currentActiveDays: number;
+  previousActiveDays: number;
+}
+
+export interface ChallengeInfo {
+  id: string;
+  title: string;
+  description: string;
+  current: number;
+  target: number;
+  unit: string;
+  completed: boolean;
+}
+
 export interface DashboardAnalytics {
   weeklyTotalMinutes: number;
   weeklyActiveDays: number;
@@ -98,4 +117,6 @@ export interface DashboardAnalytics {
   smartAlerts: SmartAlert[];
   badges: BadgeInfo[];
   milestones: MilestoneInfo[];
+  weeklyComparison: WeeklyComparison;
+  challenges: ChallengeInfo[];
 }

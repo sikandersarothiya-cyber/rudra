@@ -9,7 +9,12 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { TimerView } from './components/TimerView';
 import { Toast } from './components/Toast';
 import { ActiveTab, ActivityEntry, ActivityFormInput } from './types/activity';
-import { computeDashboardAnalytics, sortEntriesNewestFirst } from './utils/analytics';
+import {
+  computeDashboardAnalytics,
+  parseImportedBackup,
+  sortEntriesNewestFirst,
+} from './utils/analytics';
+import { getTodayString } from './utils/dateUtils';
 import {
   DEFAULT_WEEKLY_GOAL,
   generateSampleEntries,
@@ -17,6 +22,15 @@ import {
   saveEntries,
   saveGoal,
 } from './utils/storage';
+import {
+  ColorMode,
+  THEME_PALETTES,
+  ThemeId,
+  applyColorMode,
+  applyTheme,
+  loadColorMode,
+  loadSavedTheme,
+} from './utils/themes';
 
 type ConfirmState =
   | { kind: 'delete'; entry: ActivityEntry }
@@ -30,6 +44,11 @@ interface TimerPrefill {
   isCustom?: boolean;
   minutes?: number;
   note?: string;
+}
+
+interface ToastState {
+  message: string;
+  onUndo?: () => void;
 }
 
 function createId(): string {
@@ -48,14 +67,24 @@ export default function App() {
   const [entries, setEntries] = useState<ActivityEntry[]>(initialRef.current.entries);
   const [weeklyGoal, setWeeklyGoal] = useState<number>(initialRef.current.weeklyGoal);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [themeId, setThemeId] = useState<ThemeId>(() => loadSavedTheme());
+  const [colorMode, setColorMode] = useState<ColorMode>(() => loadColorMode());
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ActivityEntry | null>(null);
   const [timerPrefill, setTimerPrefill] = useState<TimerPrefill | null>(null);
 
   const [confirmState, setConfirmState] = useState<ConfirmState>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    applyTheme(themeId);
+  }, [themeId]);
+
+  useEffect(() => {
+    applyColorMode(colorMode);
+  }, [colorMode]);
 
   useEffect(() => {
     saveEntries(entries);
@@ -65,15 +94,25 @@ export default function App() {
     saveGoal(weeklyGoal);
   }, [weeklyGoal]);
 
-  const showToast = (msg: string) => {
+  const palette = THEME_PALETTES[themeId];
+
+  const clearToast = () => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  };
+
+  const showToast = (message: string, onUndo?: () => void) => {
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
-    setToastMessage(msg);
+    setToast({ message, onUndo });
     toastTimerRef.current = window.setTimeout(() => {
-      setToastMessage(null);
+      setToast(null);
       toastTimerRef.current = null;
-    }, 3200);
+    }, onUndo ? 5000 : 3200);
   };
 
   useEffect(() => {
@@ -104,6 +143,79 @@ export default function App() {
     setEditingEntry(entry);
     setTimerPrefill(null);
     setIsModalOpen(true);
+  };
+
+  const handleQuickLogForDate = (date: string) => {
+    setEditingEntry(null);
+    setTimerPrefill({ date });
+    setIsModalOpen(true);
+  };
+
+  const handleChangeTheme = (nextId: ThemeId) => {
+    setThemeId(nextId);
+    showToast(`Theme switched to ${THEME_PALETTES[nextId].label}.`);
+  };
+
+  const handleToggleColorMode = () => {
+    setColorMode((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleQuickAdd = (activity: string, minutes: number, energy: number) => {
+    const newId = createId();
+    const nextEntry: ActivityEntry = {
+      id: newId,
+      date: getTodayString(),
+      activity,
+      isCustom: false,
+      minutes,
+      energy,
+      note: 'Quick-logged from dashboard',
+      createdAt: Date.now(),
+    };
+    setEntries((prev) => [nextEntry, ...prev]);
+    showToast(`Added ${minutes} min of ${activity}.`, () => {
+      setEntries((prev) => prev.filter((item) => item.id !== newId));
+      clearToast();
+    });
+  };
+
+  const handleImportBackup = (rawText: string) => {
+    const result = parseImportedBackup(rawText);
+    if ('error' in result) {
+      showToast(result.error);
+      return;
+    }
+    const previousEntries = entries;
+    const previousGoal = weeklyGoal;
+    setEntries(result.entries);
+    if (result.weeklyGoal) {
+      setWeeklyGoal(result.weeklyGoal);
+    }
+    showToast(`Imported ${result.entries.length} activity entries.`, () => {
+      setEntries(previousEntries);
+      setWeeklyGoal(previousGoal);
+      clearToast();
+    });
+  };
+
+  const handleCopySummary = async () => {
+    const topActivity = analytics.byActivityType[0];
+    const earnedBadges = analytics.badges.filter((b) => b.earned).length;
+    const lines = [
+      `FitStreak Weekly Recap (${getTodayString()})`,
+      `• Active minutes (last 7d): ${analytics.weeklyTotalMinutes} / ${weeklyGoal} min (${analytics.weeklyGoalPercent}%)`,
+      `• Active days: ${analytics.weeklyActiveDays} / 7`,
+      `• Current streak: ${analytics.currentStreak} ${analytics.currentStreak === 1 ? 'day' : 'days'}`,
+      topActivity ? `• Top activity: ${topActivity.activity} (${topActivity.minutes} min)` : null,
+      `• Badges earned: ${earnedBadges} / ${analytics.badges.length}`,
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      showToast('Weekly recap copied to clipboard.');
+    } catch {
+      showToast('Summary ready — clipboard permission blocked.');
+    }
   };
 
   const handleLogFromTimer = (payload: TimerPrefill) => {
@@ -142,7 +254,10 @@ export default function App() {
         createdAt: Date.now(),
       };
       setEntries((prev) => [nextEntry, ...prev]);
-      showToast(`Logged ${input.minutes} min of ${input.activity}.`);
+      showToast(`Logged ${input.minutes} min of ${input.activity}.`, () => {
+        setEntries((prev) => prev.filter((item) => item.id !== nextEntry.id));
+        clearToast();
+      });
     }
     setIsModalOpen(false);
     setEditingEntry(null);
@@ -160,10 +275,17 @@ export default function App() {
     if (confirmState.kind === 'delete') {
       const target = confirmState.entry;
       setEntries((prev) => prev.filter((item) => item.id !== target.id));
-      showToast(`Deleted ${target.activity} (${target.minutes} min).`);
+      showToast(`Deleted ${target.activity} (${target.minutes} min).`, () => {
+        setEntries((prev) => [target, ...prev]);
+        clearToast();
+      });
     } else if (confirmState.kind === 'clear') {
+      const backup = entries;
       setEntries([]);
-      showToast('All activity records cleared.');
+      showToast('All activity records cleared.', () => {
+        setEntries(backup);
+        clearToast();
+      });
     } else if (confirmState.kind === 'restore') {
       const sample = generateSampleEntries();
       setEntries(sample);
@@ -219,9 +341,11 @@ export default function App() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-[#f4f7fb] text-slate-900 transition-colors duration-200 dark:bg-[#0b1120] dark:text-slate-100">
       <Header
         activeTab={activeTab}
+        colorMode={colorMode}
+        onToggleColorMode={handleToggleColorMode}
         onSelectTab={handleSelectTab}
         onOpenLogModal={openNewEntryModal}
       />
@@ -232,8 +356,15 @@ export default function App() {
             analytics={analytics}
             weeklyGoal={weeklyGoal}
             recentEntries={recentEntries}
+            themeId={themeId}
+            palette={palette}
+            isDark={colorMode === 'dark'}
+            onChangeTheme={handleChangeTheme}
             onUpdateGoal={handleUpdateGoal}
             onOpenLogModal={openNewEntryModal}
+            onQuickAdd={handleQuickAdd}
+            onQuickLogForDate={handleQuickLogForDate}
+            onCopySummary={handleCopySummary}
             onEditEntry={openEditEntryModal}
             onRequestDeleteEntry={(entry) => setConfirmState({ kind: 'delete', entry })}
             onNavigateTab={handleSelectTab}
@@ -243,21 +374,27 @@ export default function App() {
         {activeTab === 'history' && (
           <HistoryView
             entries={entries}
+            weeklyGoal={weeklyGoal}
             onOpenLogModal={openNewEntryModal}
             onEditEntry={openEditEntryModal}
             onRequestDeleteEntry={(entry) => setConfirmState({ kind: 'delete', entry })}
             onRequestRestoreSample={() => setConfirmState({ kind: 'restore' })}
             onRequestClearAll={() => setConfirmState({ kind: 'clear' })}
+            onImportBackup={handleImportBackup}
           />
         )}
 
-        {activeTab === 'timer' && <TimerView onLogFromTimer={handleLogFromTimer} />}
+        {activeTab === 'timer' && (
+          <TimerView palette={palette} onLogFromTimer={handleLogFromTimer} />
+        )}
 
-        {activeTab === 'milestones' && <MilestonesView analytics={analytics} />}
+        {activeTab === 'milestones' && (
+          <MilestonesView analytics={analytics} entries={entries} />
+        )}
       </main>
 
-      <footer className="mb-16 border-t border-slate-200 bg-white md:mb-0">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:items-center md:px-6">
+      <footer className="mb-16 border-t border-slate-200 bg-white transition-colors duration-200 dark:border-slate-800 dark:bg-slate-900 md:mb-0">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-5 text-xs text-slate-500 dark:text-slate-400 sm:flex-row sm:items-center md:px-6">
           <span>FitStreak · Fictional sample data included for demonstration</span>
           <span>Saved locally in your browser · No account or server required</span>
         </div>
@@ -283,7 +420,11 @@ export default function App() {
         onCancel={() => setConfirmState(null)}
       />
 
-      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
+      <Toast
+        message={toast?.message ?? null}
+        onUndo={toast?.onUndo}
+        onDismiss={clearToast}
+      />
     </div>
   );
 }

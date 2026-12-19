@@ -2,10 +2,12 @@ import {
   ActivityEntry,
   ActivityTypeBreakdown,
   BadgeInfo,
+  ChallengeInfo,
   DailyActivityPoint,
   DashboardAnalytics,
   MilestoneInfo,
   SmartAlert,
+  WeeklyComparison,
 } from '../types/activity';
 import {
   diffDays,
@@ -14,6 +16,7 @@ import {
   getLastNDays,
   getOffsetDateString,
   getTodayString,
+  parseLocalDate,
 } from './dateUtils';
 
 export function sortEntriesNewestFirst(entries: ActivityEntry[]): ActivityEntry[] {
@@ -350,6 +353,67 @@ export function computeDashboardAnalytics(
     },
   ];
 
+  // Prior 7 days comparison (days 7..13 ago vs days 0..6 ago)
+  const prev7Set = new Set<string>();
+  for (let i = 7; i <= 13; i++) {
+    prev7Set.add(getOffsetDateString(i, todayStr));
+  }
+  const previousEntries = entries.filter((entry) => prev7Set.has(entry.date));
+  const previousMinutes = previousEntries.reduce((sum, e) => sum + e.minutes, 0);
+  const previousActiveDays = new Set(previousEntries.map((e) => e.date)).size;
+  const deltaMinutes = weeklyTotalMinutes - previousMinutes;
+  const deltaPercent =
+    previousMinutes > 0 ? Math.round((deltaMinutes / previousMinutes) * 100) : null;
+
+  const weeklyComparison: WeeklyComparison = {
+    currentMinutes: weeklyTotalMinutes,
+    previousMinutes,
+    deltaMinutes,
+    deltaPercent,
+    currentActiveDays: weeklyActiveDays,
+    previousActiveDays,
+  };
+
+  // Live Daily & Weekly Challenges
+  const todayMinutes = entries
+    .filter((entry) => entry.date === todayStr)
+    .reduce((sum, e) => sum + e.minutes, 0);
+  const weeklyUniqueTypes = new Set(weeklyEntries.map((e) => e.activity.trim().toLowerCase())).size;
+  const beatPrevTarget = Math.max(60, previousMinutes + 1);
+
+  const challenges: ChallengeInfo[] = [
+    {
+      id: 'today-20',
+      title: 'Move 20 min today',
+      description: 'Break up screen time with a short walk, stretch, or workout today.',
+      current: Math.min(todayMinutes, 20),
+      target: 20,
+      unit: 'min',
+      completed: todayMinutes >= 20,
+    },
+    {
+      id: 'weekly-variety',
+      title: '3 different activities this week',
+      description: 'Mix cardio, play, and stretching across the last 7 days.',
+      current: Math.min(weeklyUniqueTypes, 3),
+      target: 3,
+      unit: 'types',
+      completed: weeklyUniqueTypes >= 3,
+    },
+    {
+      id: 'beat-last-week',
+      title: previousMinutes > 0 ? 'Beat last week’s total' : 'Reach 60 active minutes',
+      description:
+        previousMinutes > 0
+          ? `Top your prior 7-day total of ${previousMinutes} minutes.`
+          : 'Build momentum with your first hour of logged movement.',
+      current: Math.min(weeklyTotalMinutes, beatPrevTarget),
+      target: beatPrevTarget,
+      unit: 'min',
+      completed: weeklyTotalMinutes >= beatPrevTarget,
+    },
+  ];
+
   return {
     weeklyTotalMinutes,
     weeklyActiveDays,
@@ -370,6 +434,8 @@ export function computeDashboardAnalytics(
     smartAlerts,
     badges,
     milestones,
+    weeklyComparison,
+    challenges,
   };
 }
 
@@ -434,4 +500,85 @@ export function exportEntriesToCsv(entries: ActivityEntry[]): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export function exportBackupJson(entries: ActivityEntry[], weeklyGoal: number): void {
+  const payload = {
+    app: 'FitStreak',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    weeklyGoal,
+    entries: sortEntriesNewestFirst(entries),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `fitstreak-backup-${getTodayString()}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export function parseImportedBackup(rawText: string): {
+  entries: ActivityEntry[];
+  weeklyGoal?: number;
+} | { error: string } {
+  try {
+    const parsed = JSON.parse(rawText) as unknown;
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { entries?: unknown }).entries)
+        ? (parsed as { entries: unknown[] }).entries
+        : null;
+
+    if (!list) {
+      return { error: 'Invalid backup file. Choose a FitStreak JSON backup.' };
+    }
+
+    const cleaned: ActivityEntry[] = [];
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      if (typeof obj.date !== 'string' || !parseLocalDate(obj.date)) continue;
+      if (typeof obj.activity !== 'string' || !obj.activity.trim()) continue;
+      if (typeof obj.minutes !== 'number' || !Number.isFinite(obj.minutes) || obj.minutes <= 0) continue;
+      if (typeof obj.energy !== 'number' || obj.energy < 1 || obj.energy > 5) continue;
+
+      cleaned.push({
+        id:
+          typeof obj.id === 'string' && obj.id.trim()
+            ? obj.id.trim()
+            : `imp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        date: obj.date,
+        activity: obj.activity.trim().slice(0, 40),
+        isCustom: Boolean(obj.isCustom),
+        minutes: Math.min(720, Math.max(1, Math.round(obj.minutes))),
+        energy: Math.min(5, Math.max(1, Math.round(obj.energy))),
+        note: typeof obj.note === 'string' ? obj.note.trim().slice(0, 160) || undefined : undefined,
+        createdAt:
+          typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt)
+            ? obj.createdAt
+            : Date.now(),
+      });
+    }
+
+    if (cleaned.length === 0) {
+      return { error: 'No valid activity entries found in that file.' };
+    }
+
+    const rawGoal =
+      parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as { weeklyGoal?: unknown }).weeklyGoal
+        : undefined;
+    const weeklyGoal =
+      typeof rawGoal === 'number' && Number.isInteger(rawGoal) && rawGoal >= 30 && rawGoal <= 2500
+        ? rawGoal
+        : undefined;
+
+    return { entries: cleaned, weeklyGoal };
+  } catch {
+    return { error: 'Could not read JSON file. Please check the file format.' };
+  }
 }

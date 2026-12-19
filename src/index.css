@@ -1,25 +1,149 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Dynamic brand palette driven by [data-theme] — maps cleanly across Tailwind utilities */
+  --color-brand-50: var(--accent-50);
+  --color-brand-100: var(--accent-100);
+  --color-brand-200: var(--accent-200);
+  --color-brand-300: var(--accent-300);
+  --color-brand-400: var(--accent-400);
+  --color-brand-500: var(--accent-500);
+  --color-brand-600: var(--accent-600);
+  --color-brand-700: var(--accent-700);
+  --color-brand-800: var(--accent-800);
+  --color-brand-900: var(--accent-900);
+  --color-brand-950: var(--accent-950);
+
+  --color-spark-50: var(--spark-var-50);
+  --color-spark-100: var(--spark-var-100);
+  --color-spark-200: var(--spark-var-200);
+  --color-spark-500: var(--spark-var-500);
+  --color-spark-600: var(--spark-var-600);
+  --color-spark-700: var(--spark-var-700);
+}
+
+/* Default: Electric Cobalt & Sunset Coral */
+:root,
+[data-theme="cobalt"] {
+  --accent-50: #eff6ff;
+  --accent-100: #dbeafe;
+  --accent-200: #bfdbfe;
+  --accent-300: #93c5fd;
+  --accent-400: #60a5fa;
+  --accent-500: #3b82f6;
+  --accent-600: #2563eb;
+  --accent-700: #1d4ed8;
+  --accent-800: #1e40af;
+  --accent-900: #1e3a8a;
+  --accent-950: #172554;
+
+  --spark-var-50: #fff7ed;
+  --spark-var-100: #ffedd5;
+  --spark-var-200: #fed7aa;
+  --spark-var-500: #f97316;
+  --spark-var-600: #ea580c;
+  --spark-var-700: #c2410c;
+
+  --ease-athletic: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-theme="coral"] {
+  --accent-50: #fff7ed;
+  --accent-100: #ffedd5;
+  --accent-200: #fed7aa;
+  --accent-300: #fdba74;
+  --accent-400: #fb923c;
+  --accent-500: #f97316;
+  --accent-600: #ea580c;
+  --accent-700: #c2410c;
+  --accent-800: #9a3412;
+  --accent-900: #7c2d12;
+  --accent-950: #431407;
+
+  --spark-var-50: #fefce8;
+  --spark-var-100: #fef9c3;
+  --spark-var-200: #fef08a;
+  --spark-var-500: #eab308;
+  --spark-var-600: #ca8a04;
+  --spark-var-700: #a16207;
+}
+
+[data-theme="violet"] {
+  --accent-50: #f5f3ff;
+  --accent-100: #ede9fe;
+  --accent-200: #ddd6fe;
+  --accent-300: #c4b5fd;
+  --accent-400: #a78bfa;
+  --accent-500: #8b5cf6;
+  --accent-600: #7c3aed;
+  --accent-700: #6d28d9;
+  --accent-800: #5b21b6;
+  --accent-900: #4c1d95;
+  --accent-950: #2e1065;
+
+  --spark-var-50: #ecfeff;
+  --spark-var-100: #cffafe;
+  --spark-var-200: #a5f3fc;
+  --spark-var-500: #06b6d4;
+  --spark-var-600: #0891b2;
+  --spark-var-700: #0e7490;
+}
+
+[data-theme="emerald"] {
+  --accent-50: #ecfdf5;
+  --accent-100: #d1fae5;
+  --accent-200: #a7f3d0;
+  --accent-300: #6ee7b7;
+  --accent-400: #34d399;
+  --accent-500: #10b981;
+  --accent-600: #059669;
+  --accent-700: #047857;
+  --accent-800: #065f46;
+  --accent-900: #064e3b;
+  --accent-950: #022c22;
+
+  --spark-var-50: #f0fdfa;
+  --spark-var-100: #ccfbf1;
+  --spark-var-200: #99f6e4;
+  --spark-var-500: #14b8a6;
+  --spark-var-600: #0d9488;
+  --spark-var-700: #0f766e;
 }
 
 @layer base {
   html {
-    background-color: #f8fafc;
+    background-color: #f4f7fb;
     color: #0f172a;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    transition: background-color 240ms ease, color 240ms ease;
+  }
+
+  html.dark {
+    background-color: #0b1120;
+    color: #f1f5f9;
+    color-scheme: dark;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: #f8fafc;
+    background-color: #f4f7fb;
     overflow-x: hidden;
+    transition: background-color 240ms ease, color 240ms ease;
+  }
+
+  html.dark body {
+    background-color: #0b1120;
+    color: #f1f5f9;
   }
 
   h1, h2, h3, h4 {
@@ -28,7 +152,7 @@
   }
 
   button, a, input, select, textarea {
-    outline-color: #059669;
+    outline-color: var(--accent-600);
   }
 }
 
@@ -40,55 +164,326 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-@keyframes sheetSlideUp {
+/* ── Refreshed Motion Keyframes (Glide + Depth Focus) ─────────── */
+
+@keyframes viewEnter {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(10px) scale(0.99);
+    filter: blur(3px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+    filter: blur(0);
   }
 }
 
-@keyframes modalFadeIn {
+@keyframes staggerEnter {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: translate3d(-8px, 10px, 0) scale(0.98);
   }
   to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes modeIconSpin {
+  0% {
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.6);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes backdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(20px, 8px, 0) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tabUnderlineIn {
+  from {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes barGrowX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(var(--bar-scale, 1));
+  }
+}
+
+@keyframes heroKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.075) translate3d(-1%, -0.6%, 0);
+  }
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  100% {
     opacity: 1;
     transform: scale(1);
   }
 }
 
-@keyframes toastIn {
+@keyframes heatPop {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: scale(0.68) rotate(-4deg);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: scale(1) rotate(0deg);
   }
 }
 
+@keyframes fieldReveal {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes goalSheen {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes timerBreath {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+/* ── Utility Classes ─────────────────────────────────────────── */
+
+.animate-view-in {
+  animation: viewEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-stagger {
+  opacity: 0;
+  animation: staggerEnter 400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--stagger, 0) * 38ms);
+}
+
+.animate-heat-tile {
+  opacity: 0;
+  animation: heatPop 360ms var(--ease-spring) forwards;
+  animation-delay: calc(var(--stagger, 0) * 16ms);
+}
+
+.animate-mode-icon {
+  animation: modeIconSpin 280ms var(--ease-spring) both;
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.8s ease-in-out infinite;
+}
+
+.animate-backdrop {
+  animation: backdropFade 180ms ease-out both;
+}
+
 .animate-sheet-up {
-  animation: sheetSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: sheetSlideUp 260ms var(--ease-athletic) both;
 }
 
 .animate-modal-in {
-  animation: modalFadeIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: modalScaleIn 240ms var(--ease-athletic) both;
 }
 
 .animate-toast-in {
-  animation: toastIn 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: toastSlideIn 260ms var(--ease-spring) both;
+}
+
+.animate-tab-underline {
+  transform-origin: center;
+  animation: tabUnderlineIn 220ms var(--ease-athletic) both;
+}
+
+.animate-bar-grow {
+  transform-origin: left;
+  animation: barGrowX 650ms var(--ease-athletic) both;
+}
+
+.animate-ken-burns {
+  animation: heroKenBurns 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.animate-pop-in {
+  animation: popIn 280ms var(--ease-spring) both;
+}
+
+.animate-field-reveal {
+  animation: fieldReveal 200ms var(--ease-athletic) both;
+}
+
+.animate-goal-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.animate-goal-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.35),
+    transparent
+  );
+  animation: goalSheen 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.animate-timer-breath {
+  animation: timerBreath 2.6s ease-in-out infinite;
+}
+
+.motion-card {
+  transition:
+    transform 220ms var(--ease-athletic),
+    border-color 200ms ease,
+    box-shadow 220ms var(--ease-athletic),
+    background-color 200ms ease;
+}
+
+.motion-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 28px -14px rgba(15, 23, 42, 0.22);
+}
+
+html.dark .motion-card:hover {
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.65);
+}
+
+.motion-btn {
+  transition:
+    transform 160ms var(--ease-athletic),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.motion-btn:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-view-in,
+  .animate-stagger,
+  .animate-heat-tile,
+  .animate-mode-icon,
+  .animate-float-gentle,
+  .animate-backdrop,
   .animate-sheet-up,
   .animate-modal-in,
-  .animate-toast-in {
-    animation: none;
+  .animate-toast-in,
+  .animate-tab-underline,
+  .animate-bar-grow,
+  .animate-ken-burns,
+  .animate-pop-in,
+  .animate-field-reveal,
+  .animate-timer-breath,
+  .animate-goal-sheen::after {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .motion-card:hover,
+  .motion-btn:active:not(:disabled) {
+    transform: none !important;
   }
 }
